@@ -1,8 +1,8 @@
 # Daily WhatsApp group message (Green API + GitHub Actions)
 
-Sends one message a day to a WhatsApp group at **9:00 AM IST**, alternating between a
-motivation message and a sales tip. There are 60 of each, walked in order, so nothing
-repeats for about 4 months. Free to run: GitHub Actions is the scheduler, and the
+Sends a "Good Morning Team" message to a WhatsApp group every day at **9:00 AM IST**:
+a motivating line, a Quote of the Day with its author, and a closing line. Quotes
+don't repeat for 60 days. Free to run: GitHub Actions is the scheduler, and the
 Green API free "Developer" plan covers one message a day (check their current limits).
 
 ## Files
@@ -10,7 +10,7 @@ Green API free "Developer" plan covers one message a day (check their current li
 | File | What it does |
 |---|---|
 | `send_daily.py` | Picks today's message and sends it through Green API `sendMessage` |
-| `messages/motivation.txt`, `messages/sales_tips.txt` | The message lists, one per line. Edit freely |
+| `messages/greetings.txt`, `quotes.txt`, `closings.txt` | The message parts, one per line. Edit freely |
 | `.github/workflows/daily-message.yml` | Runs the script every day at 03:30 UTC (9:00 AM IST) |
 | `find_group_id.py` | One-off helper that prints your groups' chat IDs |
 
@@ -47,9 +47,9 @@ Green API free "Developer" plan covers one message a day (check their current li
 
 ## Changing things
 
-- **Time:** edit the `cron:` line in `.github/workflows/daily-message.yml`. It's in UTC, so
-  subtract 5h30m from IST. 7:00 AM IST is `30 1 * * *`, 6:00 PM IST is `30 12 * * *`.
-- **Messages:** edit the two `.txt` files. One message per line; `*bold*` and emojis work.
+- **Time:** in `.github/workflows/daily-message.yml`, change `SEND_AT_IST` (e.g. `"07:00"`)
+  and set the `cron:` line about 30 minutes earlier in UTC (IST minus 5h30m).
+- **Messages:** edit the `.txt` files in `messages/` (greetings, quotes as `quote | author`, closings). `sales_tips.txt` is kept but not used right now. One message per line; `*bold*` and emojis work.
 - **Try locally without sending:** `DRY_RUN=1 python3 send_daily.py`
 
 ## Good to know
@@ -58,7 +58,9 @@ Green API free "Developer" plan covers one message a day (check their current li
   numbers that use one, especially for bulk or spammy sending. One message a day to a
   group you're in is low risk, but use a number you can afford to lose if possible, not
   your main business number.
-- **Timing.** GitHub's scheduled runs can start 5 to 15 minutes late at busy times.
+- **Timing.** GitHub's scheduled runs often start 5 to 20 minutes late, so the run starts
+  at 8:30 and waits until 9:00 sharp. A very rare delay of over 30 minutes would make it late.
+  The waiting uses about 30 of the 2,000 free GitHub Actions minutes per day.
 - **Inactivity.** GitHub pauses scheduled workflows in a repo with no commits for 60 days
   (it emails you first). Any small commit, or clicking "Enable workflow", restarts it.
 - **Phone.** The linked phone doesn't need to stay online, but if WhatsApp logs out the

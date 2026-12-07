@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Send one daily message to a WhatsApp group through Green API.
 
-Alternates by day: even days send a motivation message, odd days a sales tip.
-Messages come from messages/motivation.txt and messages/sales_tips.txt
-(one message per line). Each list is walked in order, so nothing repeats
-until a whole list has been used.
+Each morning: "Good Morning Team!", a motivating line, a Quote of the Day with
+its author, and a closing line, picked from the files in messages/ (one per
+line). Lists are walked day by day, so a quote doesn't repeat for 60 days.
 
 Settings come from environment variables (GitHub Secrets), never the code:
   GREEN_API_ID_INSTANCE    e.g. 7103123456
@@ -13,6 +12,7 @@ Settings come from environment variables (GitHub Secrets), never the code:
   WHATSAPP_GROUP_NAME      the group's exact name; the ID is looked up for you
   GREEN_API_URL            optional; the apiUrl shown in your Green API console
                            (default https://api.green-api.com)
+  SEND_AT_IST              optional; e.g. 09:00. Scheduled runs wait until then
   DRY_RUN                  optional; "1" prints the message instead of sending
 
 Python 3.8+, standard library only.
@@ -21,6 +21,7 @@ Python 3.8+, standard library only.
 import json
 import os
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -34,15 +35,38 @@ def load(name):
     return [l.strip() for l in lines if l.strip() and not l.startswith("#")]
 
 
+def pick(items, day):
+    return items[day % len(items)]
+
+
 def todays_message(today=None):
     today = today or datetime.now(IST).date()
     day = today.toordinal()
-    if day % 2 == 0:
-        items, header = load("motivation.txt"), "🌅 *Daily Motivation*"
-    else:
-        items, header = load("sales_tips.txt"), "💼 *Sales Tip of the Day*"
-    text = items[(day // 2) % len(items)]
-    return f"{header}\n\n{text}"
+    line = pick(load("greetings.txt"), day)
+    quote, _, author = pick(load("quotes.txt"), day).partition("|")
+    author = author.strip() or "Unknown"
+    closing = pick(load("closings.txt"), day)
+    return (
+        "🌅 *Good Morning Team!* 🌅\n\n"
+        f"{line}\n\n"
+        "💡 *Quote of the Day:*\n"
+        f"_\"{quote.strip()}\"_ — {author}\n\n"
+        f"{closing}"
+    )
+
+
+def wait_until_send_time():
+    """On scheduled runs, start early and wait so the message goes out exactly on time."""
+    target = os.environ.get("SEND_AT_IST", "").strip()
+    if os.environ.get("GITHUB_EVENT_NAME") != "schedule" or not target:
+        return
+    hh, mm = (int(x) for x in target.split(":"))
+    now = datetime.now(IST)
+    send_at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    wait = (send_at - now).total_seconds()
+    if 0 < wait < 3 * 3600:
+        print(f"Waiting {int(wait)}s until {target} IST...", flush=True)
+        time.sleep(wait)
 
 
 def api(method, payload=None):
@@ -89,6 +113,7 @@ def main():
         print("DRY_RUN=1, not sending.")
         return
     try:
+        wait_until_send_time()
         send(message)
     except KeyError as e:
         sys.exit(f"Missing setting: {e}. Add it as a GitHub Secret.")

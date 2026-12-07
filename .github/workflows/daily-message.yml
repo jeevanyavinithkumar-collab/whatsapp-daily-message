@@ -2,16 +2,17 @@ name: Daily WhatsApp message
 
 on:
   schedule:
-    # Cron is in UTC. 03:30 UTC = 9:00 AM IST.
-    # To change the time: IST minus 5h30m. Examples:
-    #   7:00 AM IST -> "30 1 * * *"    8:30 AM IST -> "0 3 * * *"
-    #   6:00 PM IST -> "30 12 * * *"
-    - cron: "30 3 * * *"
+    # GitHub often starts scheduled runs late, so this starts at 8:30 AM IST
+    # (03:00 UTC) and the script waits until SEND_AT_IST below to send.
+    # To change the time, change SEND_AT_IST and set this cron about 30 minutes
+    # earlier, in UTC (IST minus 5h30m). Example for 7:00 AM IST: "30 0 * * *"
+    - cron: "0 3 * * *"
   workflow_dispatch: {}   # adds a "Run workflow" button for testing
 
 jobs:
   send:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,4 +25,5 @@ jobs:
           GREEN_API_TOKEN: ${{ secrets.GREEN_API_TOKEN }}
           WHATSAPP_GROUP_CHAT_ID: ${{ secrets.WHATSAPP_GROUP_CHAT_ID }}
           WHATSAPP_GROUP_NAME: ${{ secrets.WHATSAPP_GROUP_NAME }}
+          SEND_AT_IST: "09:00"
         run: python send_daily.py
