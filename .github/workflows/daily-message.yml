@@ -23,4 +23,5 @@ jobs:
           GREEN_API_ID_INSTANCE: ${{ secrets.GREEN_API_ID_INSTANCE }}
           GREEN_API_TOKEN: ${{ secrets.GREEN_API_TOKEN }}
           WHATSAPP_GROUP_CHAT_ID: ${{ secrets.WHATSAPP_GROUP_CHAT_ID }}
+          WHATSAPP_GROUP_NAME: ${{ secrets.WHATSAPP_GROUP_NAME }}
         run: python send_daily.py

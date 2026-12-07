@@ -9,7 +9,8 @@ until a whole list has been used.
 Settings come from environment variables (GitHub Secrets), never the code:
   GREEN_API_ID_INSTANCE    e.g. 7103123456
   GREEN_API_TOKEN          the instance's apiTokenInstance
-  WHATSAPP_GROUP_CHAT_ID   e.g. 120363012345678901@g.us
+  WHATSAPP_GROUP_CHAT_ID   e.g. 120363012345678901@g.us, or instead:
+  WHATSAPP_GROUP_NAME      the group's exact name; the ID is looked up for you
   GREEN_API_URL            optional; the apiUrl shown in your Green API console
                            (default https://api.green-api.com)
   DRY_RUN                  optional; "1" prints the message instead of sending
@@ -44,19 +45,40 @@ def todays_message(today=None):
     return f"{header}\n\n{text}"
 
 
-def send(message):
+def api(method, payload=None):
     api_url = (os.environ.get("GREEN_API_URL") or "https://api.green-api.com").strip().rstrip("/")
     id_instance = os.environ["GREEN_API_ID_INSTANCE"].strip()
     token = os.environ["GREEN_API_TOKEN"].strip()
-    chat_id = os.environ["WHATSAPP_GROUP_CHAT_ID"].strip()
-
-    url = f"{api_url}/waInstance{id_instance}/sendMessage/{token}"
-    body = json.dumps({"chatId": chat_id, "message": message}).encode("utf-8")
+    url = f"{api_url}/waInstance{id_instance}/{method}/{token}"
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
-        url, data=body, headers={"Content-Type": "application/json"}, method="POST"
+        url, data=data, headers={"Content-Type": "application/json"},
+        method="GET" if data is None else "POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        print("Sent:", resp.read().decode("utf-8"))
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.load(resp)
+
+
+def group_chat_id():
+    chat_id = (os.environ.get("WHATSAPP_GROUP_CHAT_ID") or "").strip()
+    if chat_id:
+        return chat_id
+    name = (os.environ.get("WHATSAPP_GROUP_NAME") or "").strip()
+    if not name:
+        sys.exit("Set WHATSAPP_GROUP_CHAT_ID or WHATSAPP_GROUP_NAME as a GitHub Secret.")
+    groups = [c for c in api("getChats") if str(c.get("id", "")).endswith("@g.us")]
+    for c in groups:
+        if str(c.get("name", "")).strip().lower() == name.lower():
+            print("Group found:", c["id"])
+            return c["id"]
+    print("Your groups:")
+    for c in groups:
+        print(f"  {c['id']}    {c.get('name', '(no name)')}")
+    sys.exit(f"No group named {name!r}. Check the name, or set WHATSAPP_GROUP_CHAT_ID from the list above.")
+
+
+def send(message):
+    print("Sent:", api("sendMessage", {"chatId": group_chat_id(), "message": message}))
 
 
 def main():

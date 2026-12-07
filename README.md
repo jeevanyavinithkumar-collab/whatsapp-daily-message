@@ -23,7 +23,7 @@ Green API free "Developer" plan covers one message a day (check their current li
    show as *authorized*.
 3. **Copy three values** from the instance page: `idInstance`, `apiTokenInstance`, and
    `apiUrl` (for example `https://7103.api.greenapi.com`).
-4. **Find the group's chat ID** (ends in `@g.us`). Either run:
+4. **(Optional) Find the group's chat ID** (ends in `@g.us`). You can skip this and use the group name instead. Either run:
    ```
    GREEN_API_ID_INSTANCE=... GREEN_API_TOKEN=... GREEN_API_URL=... python3 find_group_id.py
    ```
@@ -32,13 +32,14 @@ Green API free "Developer" plan covers one message a day (check their current li
    only lets admins post).
 5. **Put the code on GitHub.** Create a new **private** repository and upload this folder,
    keeping the `.github/workflows/` path as it is.
-6. **Add four secrets** in the repo: Settings → Secrets and variables → Actions → New repository secret.
+6. **Add the secrets** in the repo: Settings → Secrets and variables → Actions → New repository secret.
 
    | Secret name | Value |
    |---|---|
    | `GREEN_API_ID_INSTANCE` | your idInstance |
    | `GREEN_API_TOKEN` | your apiTokenInstance |
-   | `WHATSAPP_GROUP_CHAT_ID` | e.g. `120363012345678901@g.us` |
+   | `WHATSAPP_GROUP_NAME` | the group's exact name (the ID is looked up for you) |
+   | `WHATSAPP_GROUP_CHAT_ID` | optional instead of the name, e.g. `120363012345678901@g.us` |
    | `GREEN_API_URL` | your apiUrl (optional, defaults to `https://api.green-api.com`) |
 
 7. **Test it now.** Actions tab → "Daily WhatsApp message" → **Run workflow**. The message
