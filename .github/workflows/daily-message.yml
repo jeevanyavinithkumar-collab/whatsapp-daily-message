@@ -2,26 +2,37 @@ name: Daily WhatsApp message
 
 on:
   schedule:
-    # GitHub often starts scheduled runs late, so this starts at 8:30 AM IST
-    # (03:00 UTC) and the script waits until SEND_AT_IST below to send.
-    # To change the time, change SEND_AT_IST and set this cron about 30 minutes
-    # earlier, in UTC (IST minus 5h30m). Example for 7:00 AM IST: "30 0 * * *"
+    # GitHub's timer is unreliable: runs can start late or be skipped. So there
+    # are several alarms. The first one to run waits until SEND_AT_IST and sends;
+    # the rest see last_sent.txt has today's date and do nothing.
+    # Times are UTC (IST minus 5h30m): 8:15, 8:30, 8:45, 9:00, 9:15, 9:30, 10:00, 10:30 IST.
+    - cron: "45 2 * * *"
     - cron: "0 3 * * *"
-  workflow_dispatch:      # the "Run workflow" button; also used by the outside alarm (cron-job.org)
+    - cron: "15 3 * * *"
+    - cron: "30 3 * * *"
+    - cron: "45 3 * * *"
+    - cron: "0 4 * * *"
+    - cron: "30 4 * * *"
+    - cron: "0 5 * * *"
+  workflow_dispatch:      # the "Run workflow" button (sends straight away)
     inputs:
       timed:
-        description: "Wait until SEND_AT_IST before sending (leave false to send now)"
+        description: "Behave like the daily alarm (wait for SEND_AT_IST, skip if already sent)"
         default: "false"
         required: false
 
+# One run at a time, so two alarms can never both send.
 concurrency:
   group: daily-message
   cancel-in-progress: false
 
+permissions:
+  contents: write   # to save last_sent.txt
+
 jobs:
   send:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,5 +46,16 @@ jobs:
           WHATSAPP_GROUP_CHAT_ID: ${{ secrets.WHATSAPP_GROUP_CHAT_ID }}
           WHATSAPP_GROUP_NAME: ${{ secrets.WHATSAPP_GROUP_NAME }}
           SEND_AT_IST: "09:00"
-          TIMED_RUN: ${{ github.event.inputs.timed }}
+          LATEST_IST: "11:00"
+          TIMED_RUN: ${{ github.event_name == 'schedule' || github.event.inputs.timed == 'true' }}
         run: python send_daily.py
+      - name: Remember that today's message was sent
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain last_sent.txt)" ]; then
+            git add last_sent.txt
+            git commit -m "Sent message for $(cat last_sent.txt)"
+            git pull --rebase -q && git push
+          fi

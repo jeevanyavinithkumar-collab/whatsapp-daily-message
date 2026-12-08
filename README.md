@@ -47,8 +47,8 @@ Green API free "Developer" plan covers one message a day (check their current li
 
 ## Changing things
 
-- **Time:** in `.github/workflows/daily-message.yml`, change `SEND_AT_IST` (e.g. `"07:00"`)
-  and set the `cron:` line about 30 minutes earlier in UTC (IST minus 5h30m).
+- **Time:** in `.github/workflows/daily-message.yml`, change `SEND_AT_IST` and `LATEST_IST`,
+  and shift the `cron:` lines to match (they're in UTC: IST minus 5h30m).
 - **Messages:** edit the `.txt` files in `messages/` (greetings, quotes as `quote | author`, closings). `sales_tips.txt` is kept but not used right now. One message per line; `*bold*` and emojis work.
 - **Try locally without sending:** `DRY_RUN=1 python3 send_daily.py`
 
@@ -58,9 +58,10 @@ Green API free "Developer" plan covers one message a day (check their current li
   numbers that use one, especially for bulk or spammy sending. One message a day to a
   group you're in is low risk, but use a number you can afford to lose if possible, not
   your main business number.
-- **Timing.** GitHub's scheduled runs often start 5 to 20 minutes late, so the run starts
-  at 8:30 and waits until 9:00 sharp. A very rare delay of over 30 minutes would make it late.
-  The waiting uses about 30 of the 2,000 free GitHub Actions minutes per day.
+- **Timing.** GitHub's timer can start late or skip a run, so the workflow has 8 alarms
+  between 8:15 and 10:30 AM IST. The first that runs waits until 9:00 and sends; it then
+  saves the date in `last_sent.txt`, so later alarms do nothing. If every alarm before
+  9:00 is delayed, the message goes out a little late (never after 11:00 AM IST).
 - **Inactivity.** GitHub pauses scheduled workflows in a repo with no commits for 60 days
   (it emails you first). Any small commit, or clicking "Enable workflow", restarts it.
 - **Phone.** The linked phone doesn't need to stay online, but if WhatsApp logs out the

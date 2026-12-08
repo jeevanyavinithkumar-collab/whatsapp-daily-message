@@ -63,25 +63,44 @@ def is_timed_run():
             or os.environ.get("TIMED_RUN", "").lower() == "true")
 
 
-def wait_until_send_time():
-    """On timed runs, wait so the message goes out exactly at SEND_AT_IST.
-    Returns False if the run started too late (so a late run never sends a
-    surprise message hours after the morning one)."""
-    target = os.environ.get("SEND_AT_IST", "").strip()
-    if not is_timed_run() or not target:
-        return True
-    hh, mm = (int(x) for x in target.split(":"))
-    now = datetime.now(IST)
-    send_at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
-    wait = (send_at - now).total_seconds()
-    if wait < -15 * 60:
-        print(f"Started {int(-wait // 60)} min after {target} IST; skipping so the group "
-              "doesn't get a late or duplicate message.")
+MARKER = HERE / "last_sent.txt"
+LATEST_IST = os.environ.get("LATEST_IST", "11:00")
+
+
+def already_sent_today():
+    try:
+        return MARKER.read_text().strip() == datetime.now(IST).date().isoformat()
+    except FileNotFoundError:
         return False
-    if 0 < wait < 3 * 3600:
+
+
+def wait_until_send_time():
+    """Timed (automatic) runs: skip if today's message already went out, wait
+    until SEND_AT_IST if early, and give up after LATEST_IST. Manual runs send now."""
+    if not is_timed_run():
+        return True
+    if already_sent_today():
+        print("Today's message was already sent. Nothing to do.")
+        return False
+    target = os.environ.get("SEND_AT_IST", "").strip() or "09:00"
+    now = datetime.now(IST)
+
+    def at(hhmm):
+        hh, mm = (int(x) for x in hhmm.split(":"))
+        return now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+
+    if now > at(LATEST_IST):
+        print(f"Too late (after {LATEST_IST} IST); skipping today.")
+        return False
+    wait = (at(target) - now).total_seconds()
+    if wait > 0:
         print(f"Waiting {int(wait)}s until {target} IST...", flush=True)
         time.sleep(wait)
     return True
+
+
+def mark_sent():
+    MARKER.write_text(datetime.now(IST).date().isoformat() + "\n")
 
 
 def api(method, payload=None):
@@ -130,6 +149,7 @@ def main():
     try:
         if wait_until_send_time():
             send(message)
+            mark_sent()
     except KeyError as e:
         sys.exit(f"Missing setting: {e}. Add it as a GitHub Secret.")
     except urllib.error.HTTPError as e:
