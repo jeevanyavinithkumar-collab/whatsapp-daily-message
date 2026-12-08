@@ -7,7 +7,16 @@ on:
     # To change the time, change SEND_AT_IST and set this cron about 30 minutes
     # earlier, in UTC (IST minus 5h30m). Example for 7:00 AM IST: "30 0 * * *"
     - cron: "0 3 * * *"
-  workflow_dispatch: {}   # adds a "Run workflow" button for testing
+  workflow_dispatch:      # the "Run workflow" button; also used by the outside alarm (cron-job.org)
+    inputs:
+      timed:
+        description: "Wait until SEND_AT_IST before sending (leave false to send now)"
+        default: "false"
+        required: false
+
+concurrency:
+  group: daily-message
+  cancel-in-progress: false
 
 jobs:
   send:
@@ -26,4 +35,5 @@ jobs:
           WHATSAPP_GROUP_CHAT_ID: ${{ secrets.WHATSAPP_GROUP_CHAT_ID }}
           WHATSAPP_GROUP_NAME: ${{ secrets.WHATSAPP_GROUP_NAME }}
           SEND_AT_IST: "09:00"
+          TIMED_RUN: ${{ github.event.inputs.timed }}
         run: python send_daily.py

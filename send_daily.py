@@ -55,18 +55,33 @@ def todays_message(today=None):
     )
 
 
+def is_timed_run():
+    """True for the daily automatic run (GitHub schedule, or the outside alarm
+    that calls "Run workflow" with timed=true). False when someone presses
+    Run workflow by hand, which sends straight away."""
+    return (os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+            or os.environ.get("TIMED_RUN", "").lower() == "true")
+
+
 def wait_until_send_time():
-    """On scheduled runs, start early and wait so the message goes out exactly on time."""
+    """On timed runs, wait so the message goes out exactly at SEND_AT_IST.
+    Returns False if the run started too late (so a late run never sends a
+    surprise message hours after the morning one)."""
     target = os.environ.get("SEND_AT_IST", "").strip()
-    if os.environ.get("GITHUB_EVENT_NAME") != "schedule" or not target:
-        return
+    if not is_timed_run() or not target:
+        return True
     hh, mm = (int(x) for x in target.split(":"))
     now = datetime.now(IST)
     send_at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
     wait = (send_at - now).total_seconds()
+    if wait < -15 * 60:
+        print(f"Started {int(-wait // 60)} min after {target} IST; skipping so the group "
+              "doesn't get a late or duplicate message.")
+        return False
     if 0 < wait < 3 * 3600:
         print(f"Waiting {int(wait)}s until {target} IST...", flush=True)
         time.sleep(wait)
+    return True
 
 
 def api(method, payload=None):
@@ -113,8 +128,8 @@ def main():
         print("DRY_RUN=1, not sending.")
         return
     try:
-        wait_until_send_time()
-        send(message)
+        if wait_until_send_time():
+            send(message)
     except KeyError as e:
         sys.exit(f"Missing setting: {e}. Add it as a GitHub Secret.")
     except urllib.error.HTTPError as e:
