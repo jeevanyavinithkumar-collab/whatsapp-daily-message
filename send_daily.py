@@ -46,8 +46,9 @@ def todays_message(today=None):
     quote, _, author = pick(load("quotes.txt"), day).partition("|")
     author = author.strip() or "Unknown"
     closing = pick(load("closings.txt"), day)
+    header = pick(load("headers.txt"), day)
     return (
-        "🌅 *Good Morning Team!* 🌅\n\n"
+        f"🌅 *{header}* 🌅\n\n"
         f"{line}\n\n"
         "💡 *Quote of the Day:*\n"
         f"_\"{quote.strip()}\"_ — {author}\n\n"
